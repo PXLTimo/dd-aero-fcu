@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DD-Aero M249 FCU</title>
+<style>
+  :root { --bg:#111418; --card:#1b2027; --line:#2a313b; --txt:#e8ecf1; --dim:#8b95a3; --acc:#3d8bfd; --ok:#2f9e5b; --warn:#d9822b; --bad:#d64545; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif; padding:12px 12px 40px; max-width:560px; margin-inline:auto; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 12px; }
+  h1 { font-size:20px; margin:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .label { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin-bottom:8px; }
+  button { font:inherit; color:var(--txt); background:#262d36; border:1px solid var(--line); border-radius:9px; padding:11px 6px; min-height:44px; cursor:pointer; }
+  button:active { filter:brightness(1.3); }
+  button.on { background:var(--acc); border-color:var(--acc); }
+  button.primary { background:var(--acc); border-color:var(--acc); padding:10px 18px; }
+  button.green { background:#1f4d33; border-color:var(--ok); }
+  button.red { background:#5a2020; border-color:var(--bad); }
+  button:disabled { opacity:.4; }
+  .row { display:grid; gap:8px; }
+  .c2 { grid-template-columns:repeat(2,1fr); } .c3 { grid-template-columns:repeat(3,1fr); } .c4 { grid-template-columns:repeat(4,1fr); }
+  .tile { background:#151a20; border:1px solid var(--line); border-radius:9px; padding:8px; text-align:center; }
+  .tile b { display:block; font-size:20px; font-variant-numeric:tabular-nums; }
+  .tile span { font-size:11px; color:var(--dim); }
+  .big { text-align:center; font-size:30px; font-weight:600; font-variant-numeric:tabular-nums; margin:4px 0; }
+  .big small { font-size:14px; color:var(--dim); font-weight:400; }
+  input[type=range] { width:100%; margin:8px 0 10px; accent-color:var(--acc); }
+  .msg { font-size:13px; color:var(--dim); margin-top:8px; min-height:18px; }
+  .pill { font-size:12px; padding:3px 8px; border-radius:20px; background:#262d36; color:var(--dim); }
+  .pill.ok { background:#1f4d33; color:#9fe0b8; } .pill.bad { background:#5a2020; color:#f3b0b0; }
+  .mode-SAFE.on { background:#555; border-color:#777; } .mode-AUTO.on { background:var(--warn); border-color:var(--warn); }
+  .locked .lockable { opacity:.35; pointer-events:none; }
+  .hint { font-size:13px; color:var(--dim); }
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:right; } th { color:var(--dim); font-weight:400; font-size:12px; }
+  td:first-child, th:first-child { text-align:left; } tr.best { background:#1f4d33; }
+  input.num { width:100%; font:inherit; color:var(--txt); background:#151a20; border:1px solid var(--line); border-radius:8px; padding:9px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DD-Aero M249 FCU</h1>
+  <button id="connectBtn" class="primary">Verbinden</button>
+</header>
+<div id="support" class="card hint" hidden>
+  Deze browser kan geen Bluetooth. Gebruik <b>Bluefy</b> op iPhone, of <b>Chrome</b> op Android / pc.
+</div>
+
+<div id="app">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="label" style="margin:0">Status</div>
+      <span id="conn" class="pill">niet verbonden</span>
+    </div>
+    <div class="row c3" style="margin-top:10px">
+      <div class="tile"><b id="sAct">--</b><span>schiet nu in</span></div>
+      <div class="tile"><b id="sRps">--</b><span>rps nu</span></div>
+      <div class="tile"><b id="sPeak">--</b><span>piek rps</span></div>
+      <div class="tile"><b id="sStr">--</b><span>laatste salvo</span></div>
+      <div class="tile"><b id="sSess">--</b><span>sessie</span></div>
+      <div class="tile"><b id="sLife">--</b><span>totaal</span></div>
+      <div class="tile"><b id="sTrig">--</b><span>trigger</span></div>
+      <div class="tile"><b id="sSel">--</b><span>selector</span></div>
+      <div class="tile"><b id="sLock">--</b><span>game lock</span></div>
+    </div>
+    <div id="msg" class="msg"></div>
+  </div>
+
+  <div id="settings">
+    <div class="card lockable">
+      <div class="label">Modus</div>
+      <div class="row c4">
+        <button class="mode mode-SAFE" data-m="SAFE">SAFE</button>
+        <button class="mode" data-m="SEMI">SEMI</button>
+        <button class="mode" data-m="BURST">BURST</button>
+        <button class="mode mode-AUTO" data-m="AUTO">AUTO</button>
+      </div>
+      <div class="label" style="margin-top:14px">Burst: aantal schoten</div>
+      <div class="row c4">
+        <button class="bc" data-b="2">2</button><button class="bc" data-b="3">3</button>
+        <button class="bc" data-b="4">4</button><button class="bc" data-b="5">5</button>
+      </div>
+      <div class="label" style="margin-top:14px">Selectorschakelaar dicht = </div>
+      <div class="row c3">
+        <button class="sa" data-s="SEMI">SEMI</button><button class="sa" data-s="BURST">BURST</button><button class="sa" data-s="AUTO">AUTO</button>
+      </div>
+    </div>
+
+    <div class="card lockable">
+      <div class="label">Dwell (spoel aan)</div>
+      <div class="big"><span id="dwellV">--</span> <small>ms</small></div>
+      <input id="dwell" type="range" min="3" max="60" step="1">
+      <div class="row c4">
+        <button data-adj="dwell" data-d="-5">−5</button><button data-adj="dwell" data-d="-1">−1</button>
+        <button data-adj="dwell" data-d="1">+1</button><button data-adj="dwell" data-d="5">+5</button>
+      </div>
+      <div class="label" style="margin-top:16px">Off time (pauze tussen schoten)</div>
+      <div class="big"><span id="offV">--</span> <small>ms</small></div>
+      <input id="off" type="range" min="5" max="200" step="1">
+      <div class="row c4">
+        <button data-adj="off" data-d="-10">−10</button><button data-adj="off" data-d="-1">−1</button>
+        <button data-adj="off" data-d="1">+1</button><button data-adj="off" data-d="10">+10</button>
+      </div>
+      <div class="hint" style="margin-top:10px">Vuursnelheid = 1000 / (dwell + off) = <b id="calcRps">--</b> rps</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Flash & test</div>
+      <div class="row c2 lockable">
+        <button id="saveBtn" class="green">Opslaan in flash</button>
+        <button id="defBtn">Standaardwaarden</button>
+      </div>
+      <div class="row c2" style="margin-top:8px">
+        <button id="fireBtn" class="red lockable">Testschot</button>
+        <button id="zeroBtn">Sessie op 0</button>
+      </div>
+      <div class="hint" style="margin-top:8px">Wijzigingen werken meteen, maar zijn pas na <b>Opslaan</b> blijvend.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Game lock</div>
+    <div class="row c2">
+      <button id="lockBtn">Lock AAN (game mode)</button>
+      <button id="unlockBtn">Ontgrendelen</button>
+    </div>
+    <div class="hint" style="margin-top:8px">Ontgrendelen lukt alleen in de eerste 60 s na aanzetten, of terwijl je de trigger ingedrukt houdt.</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Chrono-log (alleen op deze gsm)</div>
+    <div class="row c3">
+      <input id="cDwell" class="num" type="number" inputmode="numeric" placeholder="dwell ms">
+      <input id="cFps" class="num" type="number" inputmode="decimal" placeholder="FPS">
+      <input id="cBB" class="num" type="number" inputmode="decimal" step="0.01" value="0.25">
+    </div>
+    <div class="row c2" style="margin-top:8px">
+      <button id="addShot" class="primary">Schot toevoegen</button>
+      <button id="clearLog">Log wissen</button>
+    </div>
+    <table style="margin-top:10px"><thead><tr><th>dwell</th><th>n</th><th>gem. FPS</th><th>±SD</th><th>J</th></tr></thead><tbody id="logBody"></tbody></table>
+    <div class="hint" style="margin-top:6px">Groen = laagste dwell binnen 1% van de snelste: volle snelheid met het minste lucht.</div>
+  </div>
+  <div class="hint" style="text-align:center">pagina v1.0 · firmware <span id="fw">--</span></div>
+</div>
+
+<script>
+const SVC = '6e1d0001-8a2b-4c3d-9e4f-dd0ae0f0c001';
+const CMD = '6e1d0002-8a2b-4c3d-9e4f-dd0ae0f0c001';
+const STA = '6e1d0003-8a2b-4c3d-9e4f-dd0ae0f0c001';
+const $ = id => document.getElementById(id);
+let dev, cmdC, staC, st = {}, busy = Promise.resolve(), polling = false, dragging = {};
+
+if (!navigator.bluetooth) $('support').hidden = false;
+
+// alle GATT-acties na elkaar (anders: "operation already in progress")
+function q(fn) { const p = busy.then(fn, fn); busy = p.catch(() => {}); return p; }
+async function send(cmd) {
+  if (!cmdC) return;
+  try { await q(() => cmdC.writeValue(new TextEncoder().encode(cmd))); await readStatus(); }
+  catch (e) { $('msg').textContent = 'fout: ' + e.message; }
+}
+async function readStatus() {
+  if (!staC) return;
+  const v = await q(() => staC.readValue());
+  parse(new TextDecoder().decode(v));
+}
+function parse(txt) {
+  const o = {};
+  txt.split(';').forEach(kv => { const i = kv.indexOf('='); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
+  if (!o.mode) return;
+  st = o; render();
+}
+function render() {
+  $('sAct').textContent = st.act; $('sRps').textContent = st.rps; $('sPeak').textContent = st.peak;
+  $('sStr').textContent = st.str; $('sSess').textContent = st.sess; $('sLife').textContent = st.life;
+  $('sTrig').textContent = st.trig === '1' ? 'IN' : 'los'; $('sSel').textContent = st.sel === '1' ? 'dicht' : 'open';
+  $('sLock').textContent = st.lock === '1' ? 'AAN' : 'uit'; $('fw').textContent = st.fw;
+  $('msg').textContent = st.msg || '';
+  document.querySelectorAll('.mode').forEach(b => b.classList.toggle('on', b.dataset.m === st.mode));
+  document.querySelectorAll('.bc').forEach(b => b.classList.toggle('on', b.dataset.b === st.burst));
+  document.querySelectorAll('.sa').forEach(b => b.classList.toggle('on', b.dataset.s === st.selalt));
+  if (!dragging.dwell) { $('dwell').value = st.dwell; $('dwellV').textContent = st.dwell; }
+  if (!dragging.off) { $('off').value = st.off; $('offV').textContent = st.off; }
+  $('calcRps').textContent = (1000 / (+st.dwell + +st.off)).toFixed(1);
+  $('settings').classList.toggle('locked', st.lock === '1');
+  if (!$('cDwell').value) $('cDwell').placeholder = 'dwell ' + st.dwell;
+}
+async function poll() {
+  if (polling) return; polling = true;
+  while (dev && dev.gatt.connected) {
+    try { await readStatus(); } catch (e) {}
+    await new Promise(r => setTimeout(r, 300));
+  }
+  polling = false;
+}
+function setConn(ok, txt) { $('conn').textContent = txt; $('conn').className = 'pill ' + (ok ? 'ok' : 'bad'); $('connectBtn').textContent = ok ? 'Verbreken' : 'Verbinden'; }
+
+$('connectBtn').onclick = async () => {
+  if (dev && dev.gatt.connected) { dev.gatt.disconnect(); return; }
+  try {
+    dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+    dev.addEventListener('gattserverdisconnected', () => { setConn(false, 'verbinding weg'); cmdC = staC = null; });
+    setConn(false, 'verbinden…');
+    const srv = await dev.gatt.connect();
+    const s = await srv.getPrimaryService(SVC);
+    cmdC = await s.getCharacteristic(CMD); staC = await s.getCharacteristic(STA);
+    setConn(true, 'verbonden');
+    poll();
+  } catch (e) { setConn(false, 'niet verbonden'); $('msg').textContent = e.message; }
+};
+
+document.querySelectorAll('.mode').forEach(b => b.onclick = () => send('mode ' + b.dataset.m));
+document.querySelectorAll('.bc').forEach(b => b.onclick = () => send('burst ' + b.dataset.b));
+document.querySelectorAll('.sa').forEach(b => b.onclick = () => send('selalt ' + b.dataset.s));
+['dwell', 'off'].forEach(k => {
+  const el = $(k);
+  el.oninput = () => { dragging[k] = true; $(k + 'V').textContent = el.value; };
+  el.onchange = async () => { await send(k + ' ' + el.value); dragging[k] = false; };
+});
+document.querySelectorAll('[data-adj]').forEach(b => b.onclick = () => {
+  const k = b.dataset.adj, el = $(k);
+  const v = Math.min(+el.max, Math.max(+el.min, (+st[k] || +el.value) + +b.dataset.d));
+  send(k + ' ' + v);
+});
+$('saveBtn').onclick = () => send('save');
+$('defBtn').onclick = () => send('defaults');
+$('fireBtn').onclick = () => send('fire');
+$('zeroBtn').onclick = () => send('zero');
+$('lockBtn').onclick = () => send('lock 1');
+$('unlockBtn').onclick = () => send('lock 0');
+
+// ---- chrono-log ----
+let log = JSON.parse(localStorage.getItem('chronoLog') || '[]');
+function drawLog() {
+  const g = {};
+  log.forEach(r => (g[r.d] = g[r.d] || []).push(r));
+  const rows = Object.keys(g).map(Number).sort((a, b) => a - b).map(d => {
+    const f = g[d].map(r => r.f), n = f.length, avg = f.reduce((a, b) => a + b, 0) / n;
+    const sd = Math.sqrt(f.reduce((a, b) => a + (b - avg) ** 2, 0) / n);
+    const bb = g[d][g[d].length - 1].bb, j = 0.5 * (bb / 1000) * (avg * 0.3048) ** 2;
+    return { d, n, avg, sd, j };
+  });
+  const top = Math.max(0, ...rows.map(r => r.avg));
+  const best = rows.find(r => r.avg >= top * 0.99);
+  $('logBody').innerHTML = rows.map(r => `<tr class="${r === best ? 'best' : ''}"><td>${r.d} ms</td><td>${r.n}</td><td>${r.avg.toFixed(1)}</td><td>${r.sd.toFixed(1)}</td><td>${r.j.toFixed(2)}</td></tr>`).join('');
+}
+$('addShot').onclick = () => {
+  const d = +($('cDwell').value || st.dwell), f = +$('cFps').value, bb = +$('cBB').value;
+  if (!d || !f || !bb) return;
+  log.push({ d, f, bb }); localStorage.setItem('chronoLog', JSON.stringify(log));
+  $('cFps').value = ''; drawLog();
+};
+$('clearLog').onclick = () => { if (confirm('Chrono-log wissen?')) { log = []; localStorage.removeItem('chronoLog'); drawLog(); } };
+drawLog();
+</script>
+</body>
+</html>
